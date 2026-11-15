@@ -33,23 +33,27 @@ class Readings:
 
 
 @dataclasses.dataclass
-class GratingData:
+class GratingPeak:
     wavelength_low: float
     wavelength_high: float
     peak_reflection: float
+    peak_wavelength: float
 
 
 class FBGPattern:
 
     def __init__(self, readings,noise_level = -10):
-        self.gratings: list[GratingData] = []
+        self.gratings: list[GratingPeak] = []
         grating_detected = False
         current_grating = None
         for wavelength, reflection_level in readings.get_readings():
             if grating_detected:
-                print(wavelength, reflection_level)
+
+                # kontynuacja siatki
                 if reflection_level > current_grating.peak_reflection:
                     current_grating.peak_reflection = reflection_level
+
+                # zakończenie siatki
                 if reflection_level < noise_level:
                     grating_detected = False
                     current_grating.wavelength_high = wavelength
@@ -58,24 +62,30 @@ class FBGPattern:
             else:
                 if reflection_level > noise_level:
                     grating_detected = True
-                    current_grating = GratingData(wavelength_low=wavelength, peak_reflection=reflection_level, wavelength_high=None)
+                    current_grating = GratingPeak(wavelength_low=wavelength, peak_reflection=reflection_level, wavelength_high=None)
 
-    def is_same_fbg(self, other):
-        epsilon = 0.1
-        if len(self.gratings) != len(other.gratings):
-            return False
-        equal_grating_found = 0
+    def find_similarities(self, other):
+        epsilon_wavelength = 0.02
+        epsilon_reflection = 0.4
+        matches = 0
         for grating in self.gratings:
             for grating2 in other.gratings:
-                if abs(grating.wavelength_low - grating2.wavelength_low) < epsilon and abs(
-                        grating.wavelength_high - grating2.wavelength_high) < epsilon:
-                    equal_grating_found += 1
+                # Różne granice siatki
+                if abs(grating.wavelength_low - grating2.wavelength_low) > epsilon_wavelength and abs(
+                        grating.wavelength_high - grating2.wavelength_high) > epsilon_wavelength:
                     break
-        return equal_grating_found == len(self.gratings)
+                # Różna wartość maksymalna
+                if abs(grating.peak_reflection - grating2.peak_reflection) > epsilon_reflection:
+                    break
+                matches += 1
+        return matches,len(self.gratings)
 
 
 if __name__ == "__main__":
     readings = Readings()
     readings.load_from_file(Path("fbg1555nm_raw.csv"),trace=2)
     pattern = FBGPattern(readings,noise_level=-70)
+    print(pattern.gratings)
+    readings.load_from_file(Path("data/different-blocked-frequencies/000.csv"))
+    pattern = FBGPattern(readings, noise_level=-12)
     print(pattern.gratings)
