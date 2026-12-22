@@ -15,7 +15,7 @@ def gen_results_csv(outfile: Path, grating: FBG, gen_range: tuple[float, float, 
 
     for wavelength in np.linspace(start=gen_range[0], stop=gen_range[1], num=gen_range[2]):
         frequency = c / (wavelength * nano)
-        reflection_db = grating.get_reflection_db(0.000005, frequency)
+        reflection_db = grating.get_reflection_db(0.0000001, frequency)
         result += f"{wavelength:.4f},{reflection_db}\n"
     return (outfile, result)
 
@@ -26,15 +26,15 @@ if __name__ == "__main__":
     seed = 256
     base_refractive_index = 1.47
     max_refractive_index = 1.4701
-    grating_length = 0.1
+    grating_length = 0.01
 
     result_paths = []
     gratings = []
     ranges = []
     random.seed(seed)
     grating = FBG(base_refractive_index, grating_length, 1555.004 * nano, max_refractive_index)
-    # grating.grating_period = 5.18938 * 10e-6
-    result = gen_results_csv(Path("test.csv"), grating , (1500,1600,1001) )
+    #grating.grating_period = 5.18938 * 10e-6
+    result = gen_results_csv(Path("test.csv"), grating , (1500,1600,101) )
     result[0].open("w").write(result[1])
     # losowo perturbowane siatki - 1555 nm
     '''

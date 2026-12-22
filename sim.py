@@ -14,7 +14,7 @@ class FBG:
         self.length = length
         self.base_refractive_index = base_refractive_index
         self.transfer_matrix = None
-        self.grating_period = np.pi * blocked_wavelength/base_refractive_index
+        self.grating_period = blocked_wavelength/(base_refractive_index*2)
         self.refractive_lookup = dict()
         if noise_type == "perlin":
             self.perlin = vnoise.Noise(seed)
@@ -34,7 +34,7 @@ class FBG:
             noise = self.gaussian.normal() * self.noise_severity * (
                     self.max_refractive_index - self.base_refractive_index)
 
-        refractive_index = self.base_refractive_index + math.sin(2*np.pi*length_z/self.grating_period) * (
+        refractive_index = self.base_refractive_index + math.sin(np.pi*length_z/self.grating_period) * (
                 self.max_refractive_index - self.base_refractive_index) + noise
         self.refractive_lookup.update({length_z: refractive_index})
         return refractive_index
@@ -42,13 +42,14 @@ class FBG:
     def get_transfer_matrix(self, step, frequency):
         transfer_matrix = np.array([[1, 0], [0, 1]], dtype=np.complex128)
         c = 299792458
-        m_matrix = np.array([[cmath.exp(1j * 2 * math.pi * frequency / c * step), 0],
-                             [0, cmath.exp(-1j * 2 * math.pi * frequency / c * step)]], dtype=np.complex128)
+
         for val in np.linspace(0, stop=self.length, num=int(self.length / step), endpoint=False):
             n = self.get_refractive_index(val)
             n_plus_one = self.get_refractive_index(val + step)
             i_matrix = np.array([[n + n_plus_one, n - n_plus_one], [n - n_plus_one, n + n_plus_one]],
                                 dtype=np.complex128) * (1 / (2 * n))
+            m_matrix = np.array([[cmath.exp(1j * 2 * math.pi * frequency / c * n * step), 0],
+                                 [0, cmath.exp(-1j * 2 * math.pi * frequency / c * n * step)]], dtype=np.complex128)
             transfer_matrix @= i_matrix
             transfer_matrix @= m_matrix
 
@@ -57,7 +58,6 @@ class FBG:
     def get_reflection_db(self, step, frequency):
         transfer_matrix = self.get_transfer_matrix(step, frequency)
         return np.log10(np.abs(transfer_matrix[1, 0] / transfer_matrix[0, 0])) * 10
-        pass
 
     def __str__(self):
         return f"base_refractive_index={self.base_refractive_index}, length={self.length}, blocked_wavelength={self.blocked_wavelength}, max_refractive_index={self.max_refractive_index}"
@@ -68,7 +68,7 @@ if __name__ == "__main__":
     c = 299792458
     base_refractive_index = 1.47
     max_refractive_index = 1.4701
-    grating_length = 0.1
+    grating_length = 0.01
     blocked_wavelength = 1555.004 * 0.000000001
 
     # Zaszumienie siatki (przesadzone dla efektu) - linowy perlin noise
